@@ -13,7 +13,6 @@
         window.SERVER_INITIAL_DATE = "{{ init_date }}";
     </script>
     <script src="{% static 'js/home.js' %}" defer></script>
-    <script src="{% static 'js/home.js' %}" defer></script>
 </head>
 <body>
 
@@ -55,9 +54,11 @@
                     </select>
                     <input type="text" id="content-input" placeholder="何を実行しますか？" required>
                 </div>
-                <div class="form-group" style="justify-content: space-between; align-items: center;">
-                    <div class="time-input-wrapper">
-                        <input type="number" id="time-input" placeholder="予想" min="1">
+                <div class="form-group" style="justify-content: space-between; align-items: center; gap:8px;">
+                    <div class="time-input-wrapper" style="display:flex; gap:6px; align-items:center;">
+                        <input type="number" id="time-hours-input" placeholder="予想(時間)" min="0" style="width:72px;">
+                        <span style="font-size: 13px; color:#7f8c8d;">時間</span>
+                        <input type="number" id="time-minutes-input" placeholder="予想(分)" min="0" max="59" style="width:72px;">
                         <span style="font-size: 13px; color:#7f8c8d;">分</span>
                     </div>
                     <button type="submit" class="submit-btn" id="form-submit-btn">タスクを追加</button>
@@ -74,7 +75,9 @@
             <h3>⏱️ 実績時間の記録</h3>
             <p>このタスクを実行するのにどれくらいかかりましたか？</p>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <input type="number" id="actual-time-input" placeholder="実際にかかった時間" min="0" style="flex:1;">
+                <input type="number" id="actual-hours-input" placeholder="時間" min="0" style="width:80px;">
+                <span style="font-size: 14px; color:#7f8c8d;">時間</span>
+                <input type="number" id="actual-minutes-input" placeholder="分" min="0" max="59" style="width:80px;">
                 <span style="font-size: 14px; color:#7f8c8d;">分</span>
             </div>
             <div class="modal-actions">

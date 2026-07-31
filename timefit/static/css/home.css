@@ -20,7 +20,7 @@ body {
 }
 .app-container {
     width: 100%;
-    max-width: 480px;
+    max-width: 640px; /* increased from 480px for wider layout */
     background: var(--card-bg);
     border-radius: 16px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.05);
@@ -175,11 +175,12 @@ input[type="text"] {
 .time-input-wrapper {
     display: flex;
     align-items: center;
-    gap: 4px;
-    width: 110px;
+    gap: 6px;
+    width: auto; /* allow multiple inputs to lay out naturally */
 }
 .time-input-wrapper input {
-    width: 100%;
+    width: auto;
+    min-width: 56px;
 }
 .submit-btn {
     width: 100%;
