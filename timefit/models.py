@@ -201,26 +201,37 @@ class Todo(models.Model):
         else:
             app_today = now.date()
 
-        # 1. 이월 대상 필터링 (기존과 동일)
-        incomplete_past_todos = cls.objects.filter(
+        previous_day = app_today - timedelta(days=1)
+
+        # 1. 바로 전날의 미완료 투두만 복사 대상
+        incomplete_yesterday_todos = cls.objects.filter(
             user=user,
             is_completed=False,
-            target_date__lt=app_today
+            target_date=previous_day
         )
 
-        if incomplete_past_todos.exists():
-            new_todos = []
-            for todo in incomplete_past_todos:
-                # 2. 💡 복사본 객체 생성 (기존 id를 누락시켜 새 레코드로 인지하게 함)
-                new_todo = cls(
-                    user=todo.user,
-                    category=todo.category,
-                    content=todo.content,  # 할 일 내용 복사
-                    is_completed=False,    
-                    estimated_time=todo.estimated_time,
-                    target_date=app_today  # 🚀 날짜만 오늘로 매핑
-                )
-                new_todos.append(new_todo)
-            
-            # 3. 데이터베이스에 한 번의 쿼리로 일괄 삽입 (성능 최적화)
+        if not incomplete_yesterday_todos.exists():
+            return
+
+        existing_today_tasks = set(
+            cls.objects.filter(user=user, target_date=app_today)
+            .values_list('content', 'category_id')
+        )
+
+        new_todos = []
+        for todo in incomplete_yesterday_todos:
+            task_key = (todo.content, todo.category_id)
+            if task_key in existing_today_tasks:
+                continue
+
+            new_todos.append(cls(
+                user=todo.user,
+                category=todo.category,
+                content=todo.content,
+                is_completed=False,
+                estimated_time=todo.estimated_time,
+                target_date=app_today
+            ))
+
+        if new_todos:
             cls.objects.bulk_create(new_todos)
