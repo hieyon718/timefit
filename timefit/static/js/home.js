@@ -22,6 +22,17 @@ function formatDateString(dateObj) {
     return `${year}-${month}-${day}`;
 }
 
+// 시간(분) 표기 변환 헬퍼: 분을 받아 'X時間 Y分' 또는 'Z分' 형식 문자열을 반환
+function formatMinutesToHM(totalMinutes) {
+    if (totalMinutes == null) return '';
+    const mins = parseInt(totalMinutes, 10);
+    if (isNaN(mins)) return '';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m > 0) return `${h}時間 ${m}分`;
+    if (h > 0) return `${h}時間`;
+    return `${m}分`;
+}
 // 3. 화면 상단에 일본어 날짜 구조로 뿌려주는 렌더링 함수
 function updateDateDisplay() {
     const options = { weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit' };
@@ -63,10 +74,10 @@ async function loadTodos() {
             
             let timeInfoHtml = '';
             if (todo.estimated_time) {
-                timeInfoHtml += `<div>予想: ${todo.estimated_time}分</div>`;
+                timeInfoHtml += `<div>予想: ${formatMinutesToHM(todo.estimated_time)}</div>`;
             }
             if (todo.actual_time !== null) {
-                timeInfoHtml += `<div style="font-weight:bold; color:#2ecc71;">実績: ${todo.actual_time}分</div>`;
+                timeInfoHtml += `<div style="font-weight:bold; color:#2ecc71;">実績: ${formatMinutesToHM(todo.actual_time)}</div>`;
             }
 
             // 💡 과거 미완료 상태이면 체크박스나 버튼들에 disabled 속성을 부여해 조작을 차단합니다.
@@ -115,7 +126,12 @@ function handleEditTrigger(e) {
     editModeTodoId = btn.dataset.id;
     document.getElementById('content-input').value = btn.dataset.content;
     document.getElementById('category-select').value = btn.dataset.category;
-    document.getElementById('time-input').value = btn.dataset.estimated;
+    // estimated_time (분)을 시/분으로 분리해서 폼에 채움
+    const est = btn.dataset.estimated ? parseInt(btn.dataset.estimated, 10) : 0;
+    const estH = Math.floor(est / 60);
+    const estM = est % 60;
+    document.getElementById('time-hours-input').value = estH ? estH : '';
+    document.getElementById('time-minutes-input').value = estM ? estM : '';
 
     document.getElementById('form-container').classList.add('edit-active');
     const submitBtn = document.getElementById('form-submit-btn');
@@ -125,7 +141,8 @@ function handleEditTrigger(e) {
 function resetFormToCreateMode() {
     editModeTodoId = null;
     document.getElementById('content-input').value = '';
-    document.getElementById('time-input').value = '';
+    document.getElementById('time-hours-input').value = '';
+    document.getElementById('time-minutes-input').value = '';
     document.getElementById('form-container').classList.remove('edit-active');
     document.getElementById('form-submit-btn').innerText = 'タスクを追加';
 }
@@ -171,7 +188,8 @@ function handleCheckboxChange(e) {
     const todoId = e.target.dataset.id;
     if (e.target.checked) {
         currentTargetTodoId = todoId;
-        document.getElementById('actual-time-input').value = '';
+        document.getElementById('actual-hours-input').value = '';
+        document.getElementById('actual-minutes-input').value = '';
         document.getElementById('time-modal').style.display = 'flex';
     } else {
         updateTodoStatus(todoId, false, null);
@@ -255,12 +273,16 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             const categoryId = document.getElementById('category-select').value;
             const content = document.getElementById('content-input').value;
-            const estimatedTime = document.getElementById('time-input').value;
+            const estHVal = document.getElementById('time-hours-input').value;
+            const estMVal = document.getElementById('time-minutes-input').value;
+            const estH = estHVal !== '' ? parseInt(estHVal, 10) : 0;
+            const estM = estMVal !== '' ? parseInt(estMVal, 10) : 0;
+            const estimatedMinutes = (estH || estM) ? (estH * 60 + estM) : null;
 
             const payload = {
                 category: categoryId,
                 content: content,
-                estimated_time: estimatedTime ? parseInt(estimatedTime) : null,
+                estimated_time: estimatedMinutes,
                 target_date: formatDateString(currentSelectedDate)
             };
 
@@ -292,8 +314,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ④ 모달 버튼 이벤트 바인딩
     document.getElementById('btn-modal-submit').addEventListener('click', () => {
-        const actualTimeVal = document.getElementById('actual-time-input').value;
-        const actualTime = actualTimeVal !== '' ? parseInt(actualTimeVal) : 0;
+        const hVal = document.getElementById('actual-hours-input').value;
+        const mVal = document.getElementById('actual-minutes-input').value;
+        const h = hVal !== '' ? parseInt(hVal, 10) : 0;
+        const m = mVal !== '' ? parseInt(mVal, 10) : 0;
+        const actualTime = (h || m) ? (h * 60 + m) : 0;
         if (currentTargetTodoId) updateTodoStatus(currentTargetTodoId, true, actualTime);
     });
 
