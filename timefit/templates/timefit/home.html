@@ -54,12 +54,14 @@
                     </select>
                     <input type="text" id="content-input" placeholder="何を実行しますか？" required>
                 </div>
-                <div class="form-group" style="justify-content: space-between; align-items: center; gap:8px;">
+                <div class="form-group" style="display: flex; align-items: center; gap: 16px;">
                     <div class="time-input-wrapper" style="display:flex; gap:6px; align-items:center;">
-                        <input type="number" id="time-hours-input" placeholder="予想(時間)" min="0" style="width:72px;">
-                        <span style="font-size: 13px; color:#7f8c8d;">時間</span>
-                        <input type="number" id="time-minutes-input" placeholder="予想(分)" min="0" max="59" style="width:72px;">
-                        <span style="font-size: 13px; color:#7f8c8d;">分</span>
+                            <span class="estimate-emoji" aria-hidden="true">⏰</span>
+                            <span class="estimate-label">予想</span>
+                            <input type="number" id="time-hours-input" placeholder="時間" min="0" style="width:72px;">
+                            <span style="font-size: 13px; color:#7f8c8d;">時間</span>
+                            <input type="number" id="time-minutes-input" placeholder="分" min="0" max="59" style="width:72px;">
+                            <span style="font-size: 13px; color:#7f8c8d;">分</span>
                     </div>
                     <button type="submit" class="submit-btn" id="form-submit-btn">タスクを追加</button>
                 </div>
