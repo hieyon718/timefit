@@ -159,7 +159,7 @@ header h1 {
 }
 .form-group {
     display: flex;
-    gap: 8px;
+    gap: 2px;
     margin-bottom: 8px;
 }
 select, input[type="text"], input[type="number"] {
@@ -182,8 +182,24 @@ input[type="text"] {
     width: auto;
     min-width: 56px;
 }
+/* label for estimate inputs */
+.estimate-label {
+    font-weight: 700;
+    margin-right: 8px;
+    color: #2c3e50;
+    font-size: 14px;
+    letter-spacing: -0.2px;
+}
+/* Prevent the '時間'/'分' labels from wrapping and keep wrapper stable */
+.time-input-wrapper span {
+    white-space: nowrap;
+}
+.time-input-wrapper {
+    flex-shrink: 0;
+}
 .submit-btn {
-    width: 100%;
+    width: auto; /* allow flex basis control */
+    flex: 1; /* slightly wider to improve usability */
     background: #2c3e50;
     color: white;
     border: none;
