@@ -247,9 +247,13 @@ class UserResetTimeAPIView(APIView):
         user.save()
         return Response({"status": "success"}, status=status.HTTP_200_OK)
     
+
+   # ==========================================
+# 6. 주간 분석 뷰 및 API
+# ========================================== 
 class WeeklyAnalysisView(LoginRequiredMixin, View):
     """
-    주간 분석 대시보드 템플릿(week.html) 화면을 안전하게 서빙합니다.
+    주간 분석 대시보드 템플릿(week.html) 
     """
     def get(self, request):
         return render(request, 'timefit/weekly.html')
