@@ -105,45 +105,40 @@ function renderDashboard(data) {
         }
     }
 
-    // 📊 [2번 렌더링] 카테고리 차트 및 백엔드 코칭 주입
+    // 📊 [2번 렌더링] 카테고리별 평균 지연
     const statsWrapper = document.getElementById('category-stats-wrapper');
     if (statsWrapper) {
         statsWrapper.innerHTML = ''; 
 
         if (!data.category_stats || data.category_stats.length === 0) {
-            statsWrapper.innerHTML = `<p style="color:#7f8c8d; font-size:14px; padding: 10px 0;">📊 今週の完了タスクおよび時間記録データがありません。</p>`;
+            statsWrapper.innerHTML = `<p style="color:#7f8c8d; font-size:14px; padding: 10px 0;">今週は遅延に該当する記録がありません。</p>`;
         } else {
-            let maxTimeVal = 1;
-            data.category_stats.forEach(c => {
-                if (c.est_total > maxTimeVal) maxTimeVal = c.est_total;
-                if (c.act_total > maxTimeVal) maxTimeVal = c.act_total;
-            });
+            const maxDelay = Math.max(...data.category_stats.map(category => category.avg_delay));
 
-            data.category_stats.forEach(c => {
+            data.category_stats.forEach(category => {
                 const row = document.createElement('div');
                 row.className = 'category-stat-row';
-                const estWidth = (c.est_total / maxTimeVal) * 100;
-                const actWidth = (c.act_total / maxTimeVal) * 100;
-
-                row.innerHTML = `
-                    <div class="stat-meta">
-                        <span>${c.name}</span>
-                        <span style="font-size:12px; color:#7f8c8d;">平均誤差: ${c.avg_error > 0 ? '+' + c.avg_error : c.avg_error}分</span>
-                    </div>
-                    <div class="bar-container" style="margin-bottom:4px;">
-                        <div class="bar-fill" style="background:#7f8c8d; width: ${estWidth}%">予想: ${c.est_total}分</div>
-                    </div>
-                    <div class="bar-container">
-                        <div class="bar-fill" style="background:${c.color}; width: ${actWidth}%">実績: ${c.act_total}分</div>
-                    </div>
-                `;
+                const meta = document.createElement('div');
+                meta.className = 'stat-meta';
+                const name = document.createElement('span');
+                name.textContent = category.name;
+                const count = document.createElement('span');
+                count.textContent = `(${category.delayed_count}件)`;
+                const value = document.createElement('span');
+                value.className = 'bar-value';
+                value.textContent = `平均 + ${category.avg_delay}分`;
+                meta.append(name, count);
+                const bar = document.createElement('div');
+                bar.className = 'bar-container';
+                const fill = document.createElement('div');
+                fill.className = 'bar-fill';
+                fill.style.backgroundColor = category.color;
+                fill.style.width = `${category.avg_delay / maxDelay * 100}%`;
+                bar.appendChild(fill);
+                bar.appendChild(value);
+                row.append(meta, bar);
                 statsWrapper.appendChild(row);
             });
-
-            const coachingBox = document.createElement('div');
-            coachingBox.className = 'fact-coaching-box';
-            coachingBox.innerHTML = data.category_coaching || '';
-            statsWrapper.appendChild(coachingBox);
         }
     }
 

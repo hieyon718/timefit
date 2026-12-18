@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from .models import Todo, User
+from .models import Category, Todo, User
 
 
 @override_settings(TIME_ZONE='Asia/Tokyo')
@@ -116,3 +116,30 @@ class TodoRolloverIntegrationTests(TestCase):
 		previous_period.refresh_from_db()
 		self.assertEqual(current_period.target_date, date(2026, 12, 15))
 		self.assertEqual(previous_period.target_date, date(2026, 12, 8))
+
+
+class WeeklyCategoryDelayTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username='weekly-delay', password='test-password')
+		self.category = Category.objects.create(user=self.user, name='test', color='#123456')
+		self.client.force_login(self.user)
+
+	def test_only_delayed_tasks_count_toward_category_average(self):
+		for estimated, actual, completed in [(100, 120, True), (100, 140, True),
+				(100, 90, True), (100, 110, True), (0, 100, True),
+				(100, None, True), (100, 180, False)]:
+			Todo.objects.create(user=self.user, category=self.category, content='task',
+				target_date=date(2026, 12, 14), is_completed=completed,
+				estimated_time=estimated, actual_time=actual)
+		response = self.client.get(reverse('analysis-weekly'), {'start_date': '2026-12-14'})
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data['category_stats'], [{
+			'id': self.category.id, 'name': 'test', 'color': '#123456',
+			'avg_delay': 30.0, 'delayed_count': 2,
+		}])
+
+	def test_empty_when_no_delayed_tasks(self):
+		Todo.objects.create(user=self.user, category=self.category, content='on time',
+			target_date=date(2026, 12, 14), is_completed=True, estimated_time=100, actual_time=110)
+		response = self.client.get(reverse('analysis-weekly'), {'start_date': '2026-12-14'})
+		self.assertEqual(response.data['category_stats'], [])
