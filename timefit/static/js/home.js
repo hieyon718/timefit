@@ -6,7 +6,8 @@ let currentDeleteTodoId = null; // 🗑️ 삭제할 투두 ID 임시 보관함
 let currentSelectedDate = new Date(); // 우선 오늘 날짜를 기본 세팅으로 잡아두고
 
 if (window.SERVER_INITIAL_DATE && window.SERVER_INITIAL_DATE.trim() !== "") {
-    const parsedDate = new Date(window.SERVER_INITIAL_DATE);
+    const [year, month, day] = window.SERVER_INITIAL_DATE.split('-').map(Number);
+    const parsedDate = new Date(year, month - 1, day);
     
     // 이 날짜가 망가진 글자(Invalid Date)가 아닐 때만 글로벌 메모리를 덮어씁니다.
     if (!isNaN(parsedDate.getTime())) {

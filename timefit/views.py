@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 
 # 모델 및 시리얼라이저 일괄 임포트 (중복 제거)
 from .models import Category, Todo
-from .serializers import TodoSerializer
+from .serializers import ResetSettingsSerializer, TodoSerializer
 
 
 # ==========================================
@@ -40,9 +40,9 @@ class HomeView(LoginRequiredMixin, View):
     """
     def get(self, request):
         # 🔑 유저가 홈 화면에 발을 들이는 순간 과거 미완료 투두 일괄 이월 갱신
-        Todo.migrate_incomplete_todos(request.user)
+        app_today = Todo.migrate_incomplete_todos(request.user)
         categories = Category.objects.filter(user=request.user)
-        return render(request, 'timefit/home.html', {'categories': categories})
+        return render(request, 'timefit/home.html', {'categories': categories, 'init_date': app_today.isoformat()})
 
 
 # ==========================================
@@ -238,13 +238,15 @@ class UserResetTimeAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request):
-        new_time = request.data.get('reset_time')
-        if not new_time:
-            return Response({"error": "時間が指定されていません。"}, status=status.HTTP_400_BAD_REQUEST)
-        
+        serializer = ResetSettingsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not serializer.validated_data:
+            return Response({"error": "設定が指定されていません。"}, status=status.HTTP_400_BAD_REQUEST)
+
         user = request.user
-        user.reset_time = new_time
-        user.save()
+        for field, value in serializer.validated_data.items():
+            setattr(user, field, value)
+        user.save(update_fields=list(serializer.validated_data))
         return Response({"status": "success"}, status=status.HTTP_200_OK)
     
 
