@@ -102,18 +102,19 @@
     word-break: break-all !important;
     box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;
     border: none !important;
-    white-space: nowrap
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 
 /* 🎨 완벽한 고정 색상 클래스 강제 주입 */
 .block-success { 
     background-color: #2ecc71 !important; 
 }
-.block-underestimated { 
-    background-color: #e74c3c !important; 
-}
-.block-postponed { 
-    background-color: #f1c40f !important; 
+.block-underestimated,
+.block-early {
+    background-color: #f1c40f !important;
 }
 .block-default { 
     background-color: #bdc3c7 !important; 

@@ -83,16 +83,18 @@ function renderDashboard(data) {
                 block.title = todo.content;
                 block.innerText = todo.content.length > 8 ? todo.content.substring(0, 8) + '..' : todo.content;
 
-                if (!todo.is_completed) {
-                    block.classList.add('block-postponed');
-                } else if (todo.estimated_time && todo.actual_time) {
+                if (todo.is_completed && todo.estimated_time > 0 && todo.actual_time > 0) {
                     const varianceRatio = (todo.actual_time - todo.estimated_time) / todo.estimated_time;
                     if (varianceRatio > 0.1) {
                         block.classList.add('block-underestimated');
+                        block.innerText = `🐢 ${block.innerText}`;
+                        block.title = `遅延: ${todo.content}`;
                     } else if (Math.abs(varianceRatio) <= 0.1) {
                         block.classList.add('block-success');
                     } else {
-                        block.classList.add('block-default');
+                        block.classList.add('block-early');
+                        block.innerText = `🐇 ${block.innerText}`;
+                        block.title = `早めに完了: ${todo.content}`;
                     }
                 } else {
                     block.classList.add('block-default');
