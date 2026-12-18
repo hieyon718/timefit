@@ -20,7 +20,7 @@ body {
 }
 .app-container {
     width: 100%;
-    max-width: 520px; /* incrleased from 480px for wider layout */
+    max-width: 520px; /* increased from 480px for wider layout */
     background: var(--card-bg);
     border-radius: 16px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.05);
