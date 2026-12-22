@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from fractions import Fraction
 import calendar as cal
 
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -299,6 +300,7 @@ class WeeklyAnalysisAPIView(APIView):
         # 🎯 4번 : 종합 평가 공간
         total_completed_with_time = 0
         success_prediction_count = 0
+        total_absolute_error = 0
 
         for todo in weekly_todos:
             weekday_index = todo.target_date.weekday() 
@@ -333,11 +335,11 @@ class WeeklyAnalysisAPIView(APIView):
                         "overdue_time": overdue_time
                     })
 
-                # 4번 스코어 카운팅
-                total_completed_with_time += 1
-                variance_ratio = overdue_time / todo.estimated_time if todo.estimated_time > 0 else 0
-                if abs(variance_ratio) <= 0.1:
-                    success_prediction_count += 1
+                if todo.estimated_time > 0:
+                    total_completed_with_time += 1
+                    total_absolute_error += abs(overdue_time)
+                    if abs(overdue_time) * 10 <= todo.estimated_time:
+                        success_prediction_count += 1
 
         category_list = []
         for cat_id, stats in category_stats.items():
@@ -355,19 +357,18 @@ class WeeklyAnalysisAPIView(APIView):
         top_three_blackholes = blackhole_candidates[:3]
 
         # 🎯 4번 스코어 계산 및 코칭 팩트 수립
-        timefit_score = 0
+        timefit_score = None
         if total_completed_with_time > 0:
-            timefit_score = round((success_prediction_count / total_completed_with_time) * 100)
+            success_rate = Fraction(success_prediction_count, total_completed_with_time)
+            average_error = Fraction(total_absolute_error, total_completed_with_time)
+            time_accuracy = 30 / (30 + average_error)
+            timefit_score = int(30 * success_rate + 70 * time_accuracy + Fraction(1, 2))
 
         score_fact_msg = ""
         if total_completed_with_time == 0:
             score_fact_msg = "今週は時間予測の評価基準となるタスクがまだありません。"
-        elif timefit_score >= 80:
-            score_fact_msg = f"今週の予測正確度は<span class='bold-black'>{timefit_score}%</span>で非常に高い水準です。時間主導権を完全に握っています。"
-        elif timefit_score >= 50:
-            score_fact_msg = f"今週の予測正確度は<span class='bold-black'>{timefit_score}%</span>です。いくつかの特定のタスクが全体の予測バランスに影響を与えています。"
         else:
-            score_fact_msg = f"今週の予測正確度は<span class='bold-black'>{timefit_score}%</span>です。計画をする際に予測時間を今より1.5倍ぐらい余裕を持ってみて下さい。"
+            score_fact_msg = f"予測通りは{success_prediction_count}/{total_completed_with_time}件、予測と実績の平均差は{float(average_error):.1f}分です。"
 
         return Response({
             "start_date": start_of_week.strftime('%Y-%m-%d'),

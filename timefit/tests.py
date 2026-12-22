@@ -143,3 +143,41 @@ class WeeklyCategoryDelayTests(TestCase):
 			target_date=date(2026, 12, 14), is_completed=True, estimated_time=100, actual_time=110)
 		response = self.client.get(reverse('analysis-weekly'), {'start_date': '2026-12-14'})
 		self.assertEqual(response.data['category_stats'], [])
+
+
+class WeeklyScoreTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username='weekly-score', password='test-password')
+		self.client.force_login(self.user)
+
+	def score_for(self, records):
+		Todo.objects.filter(user=self.user).delete()
+		for estimated, actual, completed in records:
+			Todo.objects.create(user=self.user, content='task', target_date=date(2026, 12, 14),
+				estimated_time=estimated, actual_time=actual, is_completed=completed)
+		return self.client.get(reverse('analysis-weekly'), {'start_date': '2026-12-14'}).data
+
+	def test_combines_success_rate_and_mean_absolute_difference(self):
+		self.assertEqual(self.score_for([(60, 60, True)])['timefit_score'], 100)
+		self.assertEqual(self.score_for([(60, 70, True)] * 2)['timefit_score'], 53)
+		self.assertEqual(self.score_for([(60, 100, True)] * 2)['timefit_score'], 30)
+		self.assertEqual(self.score_for([(60, 50, True), (60, 70, True)])['timefit_score'], 53)
+		self.assertEqual(self.score_for([(60, 70, True)] * 4)['timefit_score'], 53)
+
+	def test_success_threshold_includes_both_ten_percent_boundaries(self):
+		result = self.score_for([(100, 90, True), (100, 110, True)])
+		self.assertEqual(result['timefit_score'], 83)
+		self.assertIn('2/2', result['score_coaching'])
+
+	def test_excludes_missing_zero_estimate_and_incomplete_tasks(self):
+		result = self.score_for([(0, 100, True), (None, 30, True),
+			(60, None, True), (60, 100, False), (60, 60, True)])
+		self.assertEqual(result['timefit_score'], 100)
+		self.assertIn('1/1', result['score_coaching'])
+
+	def test_no_eligible_tasks_returns_no_score(self):
+		result = self.score_for([(0, 100, True), (60, None, True), (60, 60, False)])
+		self.assertIsNone(result['timefit_score'])
+
+	def test_recorded_zero_actual_time_is_a_valid_difference(self):
+		self.assertEqual(self.score_for([(60, 0, True)])['timefit_score'], 23)

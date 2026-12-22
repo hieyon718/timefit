@@ -175,8 +175,8 @@ function renderDashboard(data) {
     const scoreMsgEl = document.getElementById('score-fact-msg');
     
     if (scoreValueEl) {
-        const scoreVal = data.timefit_score || 0;
-        scoreValueEl.innerText = `${scoreVal}%`;
+        const scoreVal = data.timefit_score;
+        scoreValueEl.innerText = scoreVal == null ? '--' : `${scoreVal}%`;
         
         if (scoreMsgEl) {
             scoreMsgEl.innerHTML = `💡 ${data.score_coaching || ''}`;
@@ -184,7 +184,9 @@ function renderDashboard(data) {
 
         const circle = document.querySelector('.circle-chart');
         if (circle) {
-            circle.style.background = `conic-gradient(#9b59b6 0% ${scoreVal}%, #e9ecef ${scoreVal}% 100%)`;
+            circle.style.background = scoreVal == null
+                ? '#e9ecef'
+                : `conic-gradient(#9b59b6 0% ${scoreVal}%, #e9ecef ${scoreVal}% 100%)`;
         }
     }
 }
