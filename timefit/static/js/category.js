@@ -174,6 +174,7 @@ function getCookie(name) {
 }
 
 let temporarySelectedTime = null; // 임시 저장 시간 변수
+let temporarySelectedWeekday = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     
@@ -183,12 +184,16 @@ document.addEventListener('DOMContentLoaded', () => {
         timeForm.addEventListener('submit', (e) => {
             e.preventDefault();
             
-            // 입력창에서 유저가 지정한 시간(예: "02:30") 추출
+            // 입력창에서 유저가 지정한 시간(예: "00:00") 추출
             const selectedTime = document.getElementById('reset-time-input').value;
             temporarySelectedTime = selectedTime;
+            // 입력창에서 유저가 저장한 요일(예: "月曜日") 추출
+            const weekdayInput = document.getElementById('reset-weekday-input');
+            temporarySelectedWeekday = Number(weekdayInput.value);
 
             // 모달 안의 <span> 영역에 일본어 문구 출력용 시간 강제 대입
             document.getElementById('modal-target-time').innerText = selectedTime;
+            document.getElementById('modal-target-weekday').innerText = weekdayInput.options[weekdayInput.selectedIndex].text;
 
             // 모달 열기
             document.getElementById('time-confirm-modal').style.display = 'flex';
@@ -207,17 +212,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     'Content-Type': 'application/json',
                     'X-CSRFToken': getCookie('csrftoken')
                 },
-                body: JSON.stringify({ reset_time: temporarySelectedTime })
+                body: JSON.stringify({ reset_time: temporarySelectedTime, reset_weekday: temporarySelectedWeekday })
             });
 
             if (response.ok) {
                 // 성공 시 모달 닫기 및 알림
                 document.getElementById('time-confirm-modal').style.display = 'none';
             } else {
-                alert('時間の変更に失敗しました。');
+                alert('設定の変更に失敗しました。');
             }
         } catch (error) {
             console.error('Error updating reset time:', error);
+            alert('設定の変更に失敗しました。');
         }
     });
 
@@ -225,6 +231,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-time-cancel').addEventListener('click', () => {
         document.getElementById('time-confirm-modal').style.display = 'none';
         temporarySelectedTime = null;
+        temporarySelectedWeekday = null;
     });
 
 });

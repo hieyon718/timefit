@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from fractions import Fraction
 import calendar as cal
 
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -17,7 +18,7 @@ from rest_framework.views import APIView
 
 # 모델 및 시리얼라이저 일괄 임포트 (중복 제거)
 from .models import Category, Todo
-from .serializers import TodoSerializer
+from .serializers import ResetSettingsSerializer, TodoSerializer
 
 
 # ==========================================
@@ -40,9 +41,9 @@ class HomeView(LoginRequiredMixin, View):
     """
     def get(self, request):
         # 🔑 유저가 홈 화면에 발을 들이는 순간 과거 미완료 투두 일괄 이월 갱신
-        Todo.migrate_incomplete_todos(request.user)
+        app_today = Todo.migrate_incomplete_todos(request.user)
         categories = Category.objects.filter(user=request.user)
-        return render(request, 'timefit/home.html', {'categories': categories})
+        return render(request, 'timefit/home.html', {'categories': categories, 'init_date': app_today.isoformat()})
 
 
 # ==========================================
@@ -238,13 +239,15 @@ class UserResetTimeAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request):
-        new_time = request.data.get('reset_time')
-        if not new_time:
-            return Response({"error": "時間が指定されていません。"}, status=status.HTTP_400_BAD_REQUEST)
-        
+        serializer = ResetSettingsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not serializer.validated_data:
+            return Response({"error": "設定が指定されていません。"}, status=status.HTTP_400_BAD_REQUEST)
+
         user = request.user
-        user.reset_time = new_time
-        user.save()
+        for field, value in serializer.validated_data.items():
+            setattr(user, field, value)
+        user.save(update_fields=list(serializer.validated_data))
         return Response({"status": "success"}, status=status.HTTP_200_OK)
     
 
@@ -297,6 +300,7 @@ class WeeklyAnalysisAPIView(APIView):
         # 🎯 4번 : 종합 평가 공간
         total_completed_with_time = 0
         success_prediction_count = 0
+        total_absolute_error = 0
 
         for todo in weekly_todos:
             weekday_index = todo.target_date.weekday() 
@@ -311,23 +315,19 @@ class WeeklyAnalysisAPIView(APIView):
                 cat_name = todo.category.name if todo.category else "未分類"
                 cat_color = todo.category.color if todo.category else "#bdc3c7"
 
-                # 2번 카테고리 누적
-                if cat_id not in category_stats:
-                    category_stats[cat_id] = {
-                        "name": cat_name,
-                        "color": cat_color,
-                        "est_total": 0,
-                        "act_total": 0,
-                        "total_diff": 0,
-                        "completed_count": 0
-                    }
-                category_stats[cat_id]["est_total"] += todo.estimated_time
-                category_stats[cat_id]["act_total"] += todo.actual_time
-                category_stats[cat_id]["total_diff"] += (todo.actual_time - todo.estimated_time)
-                category_stats[cat_id]["completed_count"] += 1
-
                 # 3번 블랙홀 후보 누적
                 overdue_time = todo.actual_time - todo.estimated_time
+                if todo.estimated_time > 0 and overdue_time * 10 > todo.estimated_time:
+                    if cat_id not in category_stats:
+                        category_stats[cat_id] = {
+                            "name": cat_name,
+                            "color": cat_color,
+                            "total_delay": 0,
+                            "delayed_count": 0,
+                        }
+                    category_stats[cat_id]["total_delay"] += overdue_time
+                    category_stats[cat_id]["delayed_count"] += 1
+
                 if overdue_time > 0:
                     blackhole_candidates.append({
                         "content": todo.content,
@@ -335,68 +335,46 @@ class WeeklyAnalysisAPIView(APIView):
                         "overdue_time": overdue_time
                     })
 
-                # 4번 스코어 카운팅
-                total_completed_with_time += 1
-                variance_ratio = overdue_time / todo.estimated_time if todo.estimated_time > 0 else 0
-                if abs(variance_ratio) <= 0.1:
-                    success_prediction_count += 1
+                if todo.estimated_time > 0:
+                    total_completed_with_time += 1
+                    total_absolute_error += abs(overdue_time)
+                    if abs(overdue_time) * 10 <= todo.estimated_time:
+                        success_prediction_count += 1
 
-        # ⏱️ 2번 카테고리 최종 정제 및 팩트 메시지 수립
         category_list = []
-        worst_category_name = None
-        worst_error_value = 0
-
         for cat_id, stats in category_stats.items():
-            avg_error = round(stats["total_diff"] / stats["completed_count"]) if stats["completed_count"] > 0 else 0
             category_list.append({
                 "id": cat_id,
                 "name": stats["name"],
                 "color": stats["color"],
-                "est_total": stats["est_total"],
-                "act_total": stats["act_total"],
-                "avg_error": avg_error
+                "avg_delay": round(stats["total_delay"] / stats["delayed_count"], 1),
+                "delayed_count": stats["delayed_count"],
             })
-
-            if abs(avg_error) > abs(worst_error_value):
-                worst_error_value = avg_error
-                worst_category_name = stats["name"]
-
-        category_fact_msg = ""
-        if not category_list:
-            category_fact_msg = "📊 今週の完了タスクおよび時間記録データがありません。"
-        elif worst_category_name and abs(worst_error_value) >= 15:
-            if worst_error_value > 0:
-                category_fact_msg = f"💡 今週、<span class='fact-highlight'>「{worst_category_name}」</span>カテゴリは予想より実際の所要時間が平均<span class='fact-highlight'>{worst_error_value}分</span>長くかかっています。"
-            else:
-                category_fact_msg = f"💡 今週、<span class='fact-success'>「{worst_category_name}」</span>カテゴリは予想より平均<span class='fact-success'>{abs(worst_error_value)}分</span>早く終了しています。"
-        else:
-            category_fact_msg = "💡 すべてのカテゴリにおいて、計画と実績の誤差が非常に少なく、<span class='fact-success'>安定した自己ペース</span>を維持しています。"
+        category_list.sort(key=lambda category: category["avg_delay"], reverse=True)
 
         # 🕳️ 3번 블랙홀 정렬 (상위 3개)
         blackhole_candidates.sort(key=lambda x: x['overdue_time'], reverse=True)
         top_three_blackholes = blackhole_candidates[:3]
 
         # 🎯 4번 스코어 계산 및 코칭 팩트 수립
-        timefit_score = 0
+        timefit_score = None
         if total_completed_with_time > 0:
-            timefit_score = round((success_prediction_count / total_completed_with_time) * 100)
+            success_rate = Fraction(success_prediction_count, total_completed_with_time)
+            average_error = Fraction(total_absolute_error, total_completed_with_time)
+            time_accuracy = 30 / (30 + average_error)
+            timefit_score = int(30 * success_rate + 70 * time_accuracy + Fraction(1, 2))
 
         score_fact_msg = ""
         if total_completed_with_time == 0:
             score_fact_msg = "今週は時間予測の評価基準となるタスクがまだありません。"
-        elif timefit_score >= 80:
-            score_fact_msg = f"今週の予測正確度は<span class='bold-black'>{timefit_score}%</span>で非常に高い水準です。時間主導権を完全に握っています。"
-        elif timefit_score >= 50:
-            score_fact_msg = f"今週の予測正確度は<span class='bold-black'>{timefit_score}%</span>です。いくつかの特定のタスクが全体の予測バランスに影響を与えています。"
         else:
-            score_fact_msg = f"今週の予測正確度は<span class='bold-black'>{timefit_score}%</span>です。計画をする際に予測時間を今より1.5倍ぐらい余裕を持ってみて下さい。"
+            score_fact_msg = f"予測通りは{success_prediction_count}/{total_completed_with_time}件、予測と実績の平均差は{float(average_error):.1f}分です。"
 
         return Response({
             "start_date": start_of_week.strftime('%Y-%m-%d'),
             "end_date": end_of_week.strftime('%Y-%m-%d'),
             "weekly_blocks": weekly_blocks,     
             "category_stats": category_list,     
-            "category_coaching": category_fact_msg,
             "top_blackholes": top_three_blackholes,
             "timefit_score": timefit_score,
             "score_coaching": score_fact_msg

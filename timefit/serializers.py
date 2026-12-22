@@ -1,6 +1,11 @@
 from rest_framework import serializers
 from .models import Todo, Category
 
+class ResetSettingsSerializer(serializers.Serializer):
+    reset_time = serializers.TimeField(required=False)
+    reset_weekday = serializers.ChoiceField(choices=range(7), required=False)
+
+
 class TodoSerializer(serializers.ModelSerializer):
     # 화면에 카테고리 이름과 고유 컬러를 함께 리턴하기 위한 읽기 전용 필드
     category_name = serializers.ReadOnlyField(source='category.name')

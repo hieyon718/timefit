@@ -31,11 +31,18 @@ class User(AbstractUser):
         verbose_name="プロフィール画像URL"
     )
     
-    # ★ TimeFit 핵심 추가 기능: 오늘의 체크리스트가 자동 이월 및 갱신되는 유저별 설정 시간
+    # 추가 기능: 오늘의 체크리스트가 자동 이월 및 갱신되는 유저별 설정 시간
     # 기본값은 자정(00:00)이며, 유저가 커스텀하게 변경 가능합니다.
     reset_time = models.TimeField(
         default="00:00",
         verbose_name="更新基準時間"
+    )
+    # 이월은 일주일 내에서만 이뤄지며, 기준이 되는 리셋 요일을 설정 가능합니다.
+    reset_weekday = models.PositiveSmallIntegerField(
+        choices=[(0, '月曜日'), (1, '火曜日'), (2, '水曜日'), (3, '木曜日'),
+                 (4, '金曜日'), (5, '土曜日'), (6, '日曜日')],
+        default=0,
+        verbose_name="繰り越しリセット曜日"
     )
     
     # 계정이 생성된 날짜와 시간 (자동 생성)
@@ -185,12 +192,9 @@ class Todo(models.Model):
     
     @classmethod
     def migrate_incomplete_todos(cls, user):
-        """
-        [리팩토링 버전] 미완료된 과거 태스크를 오늘 날짜로 '복사 이월'합니다.
-        과거의 태스크는 그대로 유지되어 흐릿하게 보여지게 됩니다.
-        """
+        """Move incomplete tasks from the current reset week to the app date."""
         from django.utils import timezone
-        from datetime import datetime, timedelta
+        from datetime import timedelta
 
         day_reset_time = user.reset_time 
         now = timezone.localtime(timezone.now())
@@ -201,37 +205,11 @@ class Todo(models.Model):
         else:
             app_today = now.date()
 
-        previous_day = app_today - timedelta(days=1)
-
-        # 1. 바로 전날의 미완료 투두만 복사 대상
-        incomplete_yesterday_todos = cls.objects.filter(
+        week_start = app_today - timedelta(days=(app_today.weekday() - user.reset_weekday) % 7)
+        cls.objects.filter(
             user=user,
             is_completed=False,
-            target_date=previous_day
-        )
-
-        if not incomplete_yesterday_todos.exists():
-            return
-
-        existing_today_tasks = set(
-            cls.objects.filter(user=user, target_date=app_today)
-            .values_list('content', 'category_id')
-        )
-
-        new_todos = []
-        for todo in incomplete_yesterday_todos:
-            task_key = (todo.content, todo.category_id)
-            if task_key in existing_today_tasks:
-                continue
-
-            new_todos.append(cls(
-                user=todo.user,
-                category=todo.category,
-                content=todo.content,
-                is_completed=False,
-                estimated_time=todo.estimated_time,
-                target_date=app_today
-            ))
-
-        if new_todos:
-            cls.objects.bulk_create(new_todos)
+            target_date__gte=week_start,
+            target_date__lt=app_today,
+        ).update(target_date=app_today)
+        return app_today

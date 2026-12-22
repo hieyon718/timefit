@@ -83,16 +83,18 @@ function renderDashboard(data) {
                 block.title = todo.content;
                 block.innerText = todo.content.length > 8 ? todo.content.substring(0, 8) + '..' : todo.content;
 
-                if (!todo.is_completed) {
-                    block.classList.add('block-postponed');
-                } else if (todo.estimated_time && todo.actual_time) {
+                if (todo.is_completed && todo.estimated_time > 0 && todo.actual_time > 0) {
                     const varianceRatio = (todo.actual_time - todo.estimated_time) / todo.estimated_time;
                     if (varianceRatio > 0.1) {
                         block.classList.add('block-underestimated');
+                        block.innerText = `🐢 ${block.innerText}`;
+                        block.title = `遅延: ${todo.content}`;
                     } else if (Math.abs(varianceRatio) <= 0.1) {
                         block.classList.add('block-success');
                     } else {
-                        block.classList.add('block-default');
+                        block.classList.add('block-early');
+                        block.innerText = `🐇 ${block.innerText}`;
+                        block.title = `早めに完了: ${todo.content}`;
                     }
                 } else {
                     block.classList.add('block-default');
@@ -103,45 +105,40 @@ function renderDashboard(data) {
         }
     }
 
-    // 📊 [2번 렌더링] 카테고리 차트 및 백엔드 코칭 주입
+    // 📊 [2번 렌더링] 카테고리별 평균 지연
     const statsWrapper = document.getElementById('category-stats-wrapper');
     if (statsWrapper) {
         statsWrapper.innerHTML = ''; 
 
         if (!data.category_stats || data.category_stats.length === 0) {
-            statsWrapper.innerHTML = `<p style="color:#7f8c8d; font-size:14px; padding: 10px 0;">📊 今週の完了タスクおよび時間記録データがありません。</p>`;
+            statsWrapper.innerHTML = `<p style="color:#7f8c8d; font-size:14px; padding: 10px 0;">今週は遅延に該当する記録がありません。</p>`;
         } else {
-            let maxTimeVal = 1;
-            data.category_stats.forEach(c => {
-                if (c.est_total > maxTimeVal) maxTimeVal = c.est_total;
-                if (c.act_total > maxTimeVal) maxTimeVal = c.act_total;
-            });
+            const maxDelay = Math.max(...data.category_stats.map(category => category.avg_delay));
 
-            data.category_stats.forEach(c => {
+            data.category_stats.forEach(category => {
                 const row = document.createElement('div');
                 row.className = 'category-stat-row';
-                const estWidth = (c.est_total / maxTimeVal) * 100;
-                const actWidth = (c.act_total / maxTimeVal) * 100;
-
-                row.innerHTML = `
-                    <div class="stat-meta">
-                        <span>${c.name}</span>
-                        <span style="font-size:12px; color:#7f8c8d;">平均誤差: ${c.avg_error > 0 ? '+' + c.avg_error : c.avg_error}分</span>
-                    </div>
-                    <div class="bar-container" style="margin-bottom:4px;">
-                        <div class="bar-fill" style="background:#7f8c8d; width: ${estWidth}%">予想: ${c.est_total}分</div>
-                    </div>
-                    <div class="bar-container">
-                        <div class="bar-fill" style="background:${c.color}; width: ${actWidth}%">実績: ${c.act_total}分</div>
-                    </div>
-                `;
+                const meta = document.createElement('div');
+                meta.className = 'stat-meta';
+                const name = document.createElement('span');
+                name.textContent = category.name;
+                const count = document.createElement('span');
+                count.textContent = `(${category.delayed_count}件)`;
+                const value = document.createElement('span');
+                value.className = 'bar-value';
+                value.textContent = `平均 + ${category.avg_delay}分`;
+                meta.append(name, count);
+                const bar = document.createElement('div');
+                bar.className = 'bar-container';
+                const fill = document.createElement('div');
+                fill.className = 'bar-fill';
+                fill.style.backgroundColor = category.color;
+                fill.style.width = `${category.avg_delay / maxDelay * 100}%`;
+                bar.appendChild(fill);
+                bar.appendChild(value);
+                row.append(meta, bar);
                 statsWrapper.appendChild(row);
             });
-
-            const coachingBox = document.createElement('div');
-            coachingBox.className = 'fact-coaching-box';
-            coachingBox.innerHTML = data.category_coaching || '';
-            statsWrapper.appendChild(coachingBox);
         }
     }
 
@@ -178,8 +175,8 @@ function renderDashboard(data) {
     const scoreMsgEl = document.getElementById('score-fact-msg');
     
     if (scoreValueEl) {
-        const scoreVal = data.timefit_score || 0;
-        scoreValueEl.innerText = `${scoreVal}%`;
+        const scoreVal = data.timefit_score;
+        scoreValueEl.innerText = scoreVal == null ? '--' : `${scoreVal}%`;
         
         if (scoreMsgEl) {
             scoreMsgEl.innerHTML = `💡 ${data.score_coaching || ''}`;
@@ -187,7 +184,9 @@ function renderDashboard(data) {
 
         const circle = document.querySelector('.circle-chart');
         if (circle) {
-            circle.style.background = `conic-gradient(#9b59b6 0% ${scoreVal}%, #e9ecef ${scoreVal}% 100%)`;
+            circle.style.background = scoreVal == null
+                ? '#e9ecef'
+                : `conic-gradient(#9b59b6 0% ${scoreVal}%, #e9ecef ${scoreVal}% 100%)`;
         }
     }
 }
